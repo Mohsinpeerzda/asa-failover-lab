@@ -1,0 +1,31 @@
+! ============================================================
+! Context: CustomerA (admin-context, member of Failover Group 1)
+! Lab/example addressing only — sanitized, no real environment
+!
+! Once inside a context (changeto context CustomerA), every
+! command below is identical in form to a standalone single-
+! context ASA config — the multi-context boundary is entirely
+! handled at the system-execution-space level (see
+! multi-context-system-unit-A.txt).
+! ============================================================
+
+hostname CustomerA
+
+interface outside
+ nameif outside
+ security-level 0
+ ip address 203.0.113.10 255.255.255.0 standby 203.0.113.11
+
+interface inside
+ nameif inside
+ security-level 100
+ ip address 10.10.1.1 255.255.255.0 standby 10.10.1.2
+
+object network CUSTOMERA-NET
+ subnet 10.10.1.0 255.255.255.0
+ nat (inside,outside) dynamic interface
+
+access-list CUSTOMERA-OUT extended permit tcp any host 203.0.113.15 eq 443
+access-group CUSTOMERA-OUT in interface outside
+
+route outside 0.0.0.0 0.0.0.0 203.0.113.254

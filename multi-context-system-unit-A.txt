@@ -1,0 +1,72 @@
+! ============================================================
+! System execution space — Unit A (Multi-Context, Active/Active)
+! Lab/example addressing only — sanitized, no real environment
+!
+! IMPORTANT: verify this syntax against Cisco's Multiple Context
+! Mode configuration guide for your exact ASA software version
+! before applying it in production — the interaction between
+! base "failover lan unit" identity and per-group primary/
+! secondary preference has evolved across releases, and this is
+! exactly the kind of config to confirm against current official
+! documentation rather than trust from memory alone.
+! ============================================================
+
+hostname ASA-SYS-A
+
+! mode multiple
+! (requires a reload — Cisco auto-converts the existing config
+!  into the new admin context and saves the original to flash
+!  first as a safety net)
+
+interface GigabitEthernet0/1.10
+ vlan 10
+interface GigabitEthernet0/1.11
+ vlan 11
+interface GigabitEthernet0/1.20
+ vlan 20
+interface GigabitEthernet0/1.21
+ vlan 21
+
+interface GigabitEthernet0/3
+ description Dedicated failover (LAN) link — shared by both failover groups
+interface GigabitEthernet0/4
+ description Dedicated stateful failover link — shared by both failover groups
+
+context CustomerA
+ allocate-interface GigabitEthernet0/1.10 outside
+ allocate-interface GigabitEthernet0/1.11 inside
+ config-url flash:/customerA.cfg
+ join-failover-group 1
+
+context CustomerB
+ allocate-interface GigabitEthernet0/1.20 outside
+ allocate-interface GigabitEthernet0/1.21 inside
+ config-url flash:/customerB.cfg
+ join-failover-group 2
+
+! Admin context must always be a member of failover group 1 —
+! a fixed platform rule, not a configuration choice.
+admin-context CustomerA
+
+! --- Base failover identity ---
+failover lan unit primary
+failover lan interface FAILOVER GigabitEthernet0/3
+failover interface ip FAILOVER 10.0.0.1 255.255.255.252 standby 10.0.0.2
+failover link STATEFUL GigabitEthernet0/4
+failover interface ip STATEFUL 10.0.1.1 255.255.255.252 standby 10.0.1.2
+failover key *****REDACTED*****
+
+! --- Failover group preference ---
+! This unit is the preferred/Active owner of group 1 (CustomerA)
+! and the Standby owner of group 2 (CustomerB) under normal
+! conditions. Unit B (mirror config, "failover lan unit secondary")
+! is configured with the opposite group preferences.
+failover group 1
+ primary
+ preempt
+
+failover group 2
+ secondary
+ preempt
+
+failover

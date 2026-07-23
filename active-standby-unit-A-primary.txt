@@ -1,0 +1,42 @@
+! ============================================================
+! ASA-A — Active/Standby Failover — PRIMARY unit
+! Lab/example addressing only — sanitized, no real environment
+! ============================================================
+
+hostname ASA-FW-A
+
+interface GigabitEthernet0/0
+ nameif outside
+ security-level 0
+ ip address 203.0.113.1 255.255.255.0 standby 203.0.113.2
+
+interface GigabitEthernet0/1
+ nameif inside
+ security-level 100
+ ip address 10.1.1.1 255.255.255.0 standby 10.1.1.2
+
+interface GigabitEthernet0/3
+ description Dedicated failover (LAN) link — no nameif, control-plane only
+
+interface GigabitEthernet0/4
+ description Dedicated stateful failover link — no nameif, control-plane only
+
+object network INSIDE-NET
+ subnet 10.1.1.0 255.255.255.0
+ nat (inside,outside) dynamic interface
+
+access-list OUTSIDE-IN extended permit tcp any host 203.0.113.5 eq 443
+access-group OUTSIDE-IN in interface outside
+
+route outside 0.0.0.0 0.0.0.0 203.0.113.254
+
+! --- Failover configuration ---
+failover lan unit primary
+failover lan interface FAILOVER GigabitEthernet0/3
+failover interface ip FAILOVER 10.0.0.1 255.255.255.252 standby 10.0.0.2
+failover link STATEFUL GigabitEthernet0/4
+failover interface ip STATEFUL 10.0.1.1 255.255.255.252 standby 10.0.1.2
+failover key *****REDACTED*****
+monitor-interface outside
+monitor-interface inside
+failover

@@ -1,0 +1,42 @@
+! ============================================================
+! ASA-B — Active/Standby Failover — SECONDARY unit
+! Lab/example addressing only — sanitized, no real environment
+!
+! In practice you only need to configure the unit role and the
+! failover/stateful link definitions here — once the failover
+! link comes up, the full running-config (interfaces, NAT, ACLs,
+! routes) replicates automatically FROM the Active unit. It is
+! shown in full below purely for lab-documentation clarity.
+! ============================================================
+
+hostname ASA-FW-B
+
+interface GigabitEthernet0/0
+ nameif outside
+ security-level 0
+ ip address 203.0.113.1 255.255.255.0 standby 203.0.113.2
+
+interface GigabitEthernet0/1
+ nameif inside
+ security-level 100
+ ip address 10.1.1.1 255.255.255.0 standby 10.1.1.2
+
+interface GigabitEthernet0/3
+ description Dedicated failover (LAN) link
+
+interface GigabitEthernet0/4
+ description Dedicated stateful failover link
+
+! --- Failover configuration ---
+failover lan unit secondary
+failover lan interface FAILOVER GigabitEthernet0/3
+failover interface ip FAILOVER 10.0.0.1 255.255.255.252 standby 10.0.0.2
+failover link STATEFUL GigabitEthernet0/4
+failover interface ip STATEFUL 10.0.1.1 255.255.255.252 standby 10.0.1.2
+failover key *****REDACTED*****
+failover
+
+! Do NOT independently configure NAT/ACL/routes on this unit —
+! making changes directly on Standby instead of Active is the
+! most common real-world cause of config-sync drift (see README
+! Troubleshooting section).
